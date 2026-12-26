@@ -97,7 +97,7 @@ const ITEMS = [
     ],
   },
   {
-    id: 'teaching', tray: 'experience', name: { en: 'Teaching at EPFL', fr: 'Enseignement à l’EPFL' }, what: { en: 'Assistant for two programming courses', fr: 'Assistant pour deux cours de programmation' },
+    id: 'teaching', tray: 'experience', name: { en: 'Student assistant at EPFL', fr: 'Assistanat à l’EPFL' }, what: { en: 'Assistant for two programming courses', fr: 'Assistant pour deux cours de programmation' },
     text: { en: ['Every semester since my second year, I’ve helped other students with theirs.'], fr: ['Depuis ma deuxième année, j’aide d’autres étudiant·e·s chaque semestre.'] },
     path: [
       { on: ['F25'], when: { en: 'Fall 2025', fr: 'Automne 2025' }, what: { en: 'Student mentor', fr: 'Mentor' }, more: { en: 'Guided first-semester students on time, study methods and pressure.', fr: 'J’ai accompagné des étudiant·e·s de premier semestre : temps, méthodes de travail et pression.' } },
