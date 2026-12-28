@@ -13,9 +13,9 @@ DEMOS.queens = el => {
   const CROWN = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 9l7 7 6-12 6 12 7-7-3 18H6z"/></svg>';
   const FACE = { S: '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="11" fill="#e58a2e"/></svg>', M: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20.500 4.500A12 12 0 1 0 28 19.500 10 10 0 0 1 20.500 4.500z" fill="#4560ad"/></svg>', '.': '' };
   let spot = 0, game = 'queens', at = { queens: 0, tango: 0 }, n, R, given, H, V, cells; // cells: one of 'Q', 'S', 'M' or '.' per square
-  let trace = null, step = 0, playing = 0, tries = 0, failed = false, editing = false, paintAs = 'A';
+  let trace = null, step = 0, playing = 0, tries = 0;
+  const shown = new Set(); // puzzles whose answer the solver has shown
   const mine = {}, slot = () => `${game}${at[game]}`; // the visitor's attempt at each puzzle, kept while the solver runs
-  const OWN = PUZZLES.queens.length, LIMIT = 6000; // OWN: where a board drawn by the visitor goes
 
   /* rules: which squares break one */
   const clash = (i, j) => i !== j && (i % n === j % n || (i / n | 0) === (j / n | 0) || R[i] === R[j] || (Math.abs(i % n - j % n) < 2 && Math.abs((i / n | 0) - (j / n | 0)) < 2));
@@ -38,7 +38,7 @@ DEMOS.queens = el => {
   const record = () => {
     const g = [...given], out = []; let count = 0;
     const log = (i, fits, undo) => { // one frame per try, and one each time the solver takes something back
-      if (out.length >= LIMIT) throw out; if (!undo) count++;
+      if (!undo) count++;
       out.push({ g: [...g], i, fits, undo, count, depth: g.filter((v, k) => v !== '.' && given[k] === '.').length - (fits || undo ? 0 : 1) });
     };
     const queens = c => {
@@ -61,7 +61,7 @@ DEMOS.queens = el => {
       }
       return false;
     };
-    failed = false; try { failed = !(game === 'queens' ? queens(0) : tango()); } catch (e) { if (e !== out) throw e; failed = 'limit'; }
+    if (game === 'queens') queens(0); else tango(); // every puzzle here has a solution
     tries = count; return out;
   };
 
@@ -80,14 +80,15 @@ DEMOS.queens = el => {
   };
   const words = () => {
     const q = game === 'queens';
-    if (editing) return t('Pick a color and paint the board. Then see whether it can be solved.', 'Choisissez une couleur et peignez la grille. Voyez ensuite si elle a une solution.');
     if (trace) {
-      const f = trace[step]; if (step === trace.length - 1) return failed === 'limit' ? t(`Stopped after ${tries} tries. This one is a long search.`, `Arrêté après ${tries} essais. La recherche serait longue.`) : failed ? t(`No solution. It tried everything: ${tries} squares.`, `Aucune solution. Tout a été essayé : ${tries} cases.`) : t(`Solved after trying ${tries} squares.`, `Résolu après ${tries} essais.`);
+      const f = trace[step]; if (step === trace.length - 1) return t(`Solved after trying ${tries} squares.`, `Résolu après ${tries} essais.`);
       return f.undo ? t('Stuck, so it backs up.', 'Bloqué : retour en arrière.') : t(`Try ${f.count} of ${tries}`, `Essai ${f.count} sur ${tries}`) + (f.fits ? '' : t(': doesn’t fit', ' : impossible'));
     }
     if (errors(cells).size) return q ? queenWhy() : tangoWhy();
-    if (q ? cells.filter(v => v === 'Q').length === n : !cells.includes('.')) return t('Solved. No help needed.', 'Résolu, sans aide.');
-    return q ? t('Tap a square to place a queen.', 'Choisissez une case pour y placer une reine.') : t('Tap a square: once for a sun, twice for a moon.', 'Touchez une case : une fois pour un soleil, deux pour une lune.');
+    if (q ? cells.filter(v => v === 'Q').length === n : !cells.includes('.')) return shown.has(slot()) ? t('Solved.', 'Résolu.') : t('Solved. No help needed.', 'Résolu, sans aide.');
+    const placed = q ? cells.filter(v => v === 'Q').length : 0;
+    if (placed) return t(`${placed} of ${n} queens. Tap one to remove it.`, `${placed} reine${placed > 1 ? 's' : ''} sur ${n}. Touchez pour retirer.`);
+    return q ? t('Tap a square to place a queen.', 'Touchez pour placer une reine.') : t('Tap: sun, then moon, then empty.', 'Touchez : soleil, puis lune, puis vide.');
   };
   const rules = () => (game === 'queens' ? t('One queen per row, column and color. Queens can’t touch, not even at the corners.', 'Une reine par ligne, colonne et couleur. Les reines ne peuvent pas se toucher, même par un coin.')
       : t('Three suns and three moons in every row and column, never three in a row. = means same, × means different.', 'Trois soleils et trois lunes par ligne et par colonne, jamais trois à la suite. = : identiques, × : différents.'));
@@ -96,15 +97,19 @@ DEMOS.queens = el => {
     [...$('.board', el).querySelectorAll('button')].forEach((b, i) => {
       if (b.dataset.v !== g[i]) { b.dataset.v = g[i]; b.innerHTML = g[i] === 'Q' ? CROWN : FACE[g[i]]; }
       b.classList.toggle('bad', bad.has(i)); b.classList.toggle('undo', !!trace?.[step].undo && trace[step].i === i); b.tabIndex = i === spot ? 0 : -1;
-      if (game === 'queens') b.style.background = COLORS[R[i]];
+      if (game === 'queens') { const r = i / n | 0, c = i % n; b.style.background = COLORS[R[i]]; // a wall wherever the color changes, so regions don't depend on color alone
+        b.style.borderWidth = [r && R[i - n] !== R[i], c < n - 1 && R[i + 1] !== R[i], r < n - 1 && R[i + n] !== R[i], c && R[i - 1] !== R[i]].map(x => (x ? '2px' : '0')).join(' '); }
       const what = { Q: t(', queen', ', reine'), S: t(', sun', ', soleil'), M: t(', moon', ', lune'), '.': '' }[g[i]];
       b.setAttribute('aria-label', `${t('Row', 'Ligne')} ${(i / n | 0) + 1}, ${t('column', 'colonne')} ${i % n + 1}${game === 'queens' ? `, ${t('color', 'couleur')} ${R[i]}` : ''}${what}${given[i] !== '.' ? t(', given', ', donné') : ''}${bad.has(i) ? t(', conflict', ', conflit') : ''}`);
     });
     const m = $('#qm', el), w = words(); m.setAttribute('aria-live', playing ? 'off' : 'polite'); if (m.textContent !== w) m.textContent = w; // silent during the replay, spoken at the end
     $('[data-a=solve]', el).textContent = playing ? 'Pause' : !trace ? t('Watch it solve', 'Voir la résolution') : step === trace.length - 1 ? t('Watch again', 'Revoir') : calm ? t('Next step', 'Étape suivante') : t('Continue', 'Reprendre');
-    $('[data-a=clear]', el).textContent = trace && cells.some((v, i) => v !== given[i]) ? t('Back to my try', 'Revenir à mon essai') : t('Clear', 'Effacer');
+    const k = $('[data-a=clear]', el), idle = !trace && !touched() && !undoable(); if (idle && document.activeElement === k) refocus('[data-a=solve]'); k.hidden = idle; // nothing to clear, no button
+    k.textContent = trace ? (touched() ? t('Back to my try', 'Revenir à mon essai') : t('Try it myself', 'Essayer moi-même')) : undoable() ? t('Undo clear', 'Rétablir') : t('Clear', 'Effacer');
     const box = $('.search', el); box.classList.toggle('on', !!trace);
     if (trace) { $('#qs', el).value = step; $('#qclip', el).setAttribute('width', step + 1); } else $('#qclip', el)?.setAttribute('width', 0);
+    const last = trace && step === trace.length - 1; if (last) shown.add(slot());
+    m.className = trace ? (last ? 'won' : '') : bad.size ? 'no' : (game === 'queens' ? cells.filter(v => v === 'Q').length === n : !cells.includes('.')) ? 'won' : '';
   };
   const chart = () => { // how many squares are filled at each step: the climbs and falls are the backtracking
     const T = trace.length, D = Math.max(...trace.map(s => s.depth)) + 0.3;
@@ -116,18 +121,19 @@ DEMOS.queens = el => {
   let speed = 0; // the visitor's speed: 1 is twice as fast, -1 half as fast
   const play = () => {
     const pace = Math.max(4, Math.max(16, Math.min(320, 13000 / trace.length)) / 2 ** speed);
-    const tick = () => { if (step >= trace.length - 1 || el.closest('dialog')?.open === false) { playing = 0; return paint(); } step++; playing = step < trace.length - 1 ? setTimeout(tick, trace[step].undo ? pace * 1.3 : trace[step].fits ? pace * 1.1 : pace * 0.8) : 0; paint(); };
+    const tick = () => { if (step >= trace.length - 1 || el.closest('[hidden]')) { playing = 0; return paint(); } step++; playing = step < trace.length - 1 ? setTimeout(tick, trace[step].undo ? pace * 1.3 : trace[step].fits ? pace * 1.1 : pace * 0.8) : 0; paint(); };
     playing = setTimeout(tick, pace); paint();
   };
   const solve = () => {
     if (playing) { stop(); return paint(); }
-    if (editing) { editing = false; draw(); refocus('[data-a=solve]'); }
     if (!trace) { trace = record(); step = 0; if (!trace.length) { trace = null; return paint(); } chart(); } else if (step === trace.length - 1) step = 0; else if (calm) step++;
     if (calm) return paint(); // no autoplay: the button and the slider move one step at a time
     play();
   };
   const leave = () => { stop(); trace = null; step = 0; }; // out of the replay, back to the visitor's attempt
-  const reset = () => { leave(); cells = mine[slot()] = [...given]; };
+  let wiped = null; // what Clear erased, so that it can be brought back
+  const touched = () => cells.some((v, i) => v !== given[i]), undoable = () => wiped?.slot === slot() && !touched();
+  const reset = () => { leave(); wiped = null; cells = mine[slot()] = [...given]; };
   const load = () => {
     const p = PUZZLES[game][at[game]];
     if (game === 'queens') { R = [...p]; n = Math.sqrt(p.length); given = Array(n * n).fill('.'); } else { [given, H, V] = [[...p[0]], p[1], p[2]]; n = 6; }
@@ -137,37 +143,29 @@ DEMOS.queens = el => {
     .map(([s, x, y]) => `<svg class="sign" viewBox="0 0 20 20" style="left:${x / 6 * 100}%;top:${y / 6 * 100}%" aria-hidden="true"><circle cx="10" cy="10" r="10"/><path d="${s === '=' ? 'M6 8h8M6 12.500h8' : 'M7 7l6 6M13 7l-6 6'}"/></svg>`).join(''));
   const signText = () => (game === 'queens' ? '' : `<p class="sr">${[...H].map((s, k) => [s, `${t('row', 'ligne')} ${(k / 5 | 0) + 1}, ${t('columns', 'colonnes')} ${k % 5 + 1}–${k % 5 + 2}`]).concat([...V].map((s, k) => [s, `${t('column', 'colonne')} ${k % 6 + 1}, ${t('rows', 'lignes')} ${(k / 6 | 0) + 1}–${(k / 6 | 0) + 2}`])).filter(s => s[0] !== '.').map(([s, w]) => `${w}: ${s === '=' ? t('same', 'identiques') : t('different', 'différents')}`).join('. ')}</p>`);
   const draw = () => {
-    el.innerHTML = `<div class="qwrap"><div class="board ${game}${editing ? ' editing' : ''}" style="--n:${n}">${given.map((v, i) => `<button type="button" data-c="${i}" class="${v !== '.' ? 'given' : ''}"></button>`).join('')}${signs()}</div>${signText()}
-      <div class="qside"><div class="tabs" role="group" aria-label="${t('Puzzle', 'Casse-tête')}">${['queens', 'tango'].map(g => `<button type="button" data-g="${g}" aria-pressed="${g === game}">${g === 'queens' ? 'Queens' : 'Tango'}</button>`).join('')}</div>
-      <p class="rules">${rules()}</p><p id="qm"></p><div class="row"><button type="button" class="btn" data-a="solve"></button><button type="button" class="btn alt" data-a="clear">${t('Clear', 'Effacer')}</button><button type="button" class="btn alt" data-a="next">${t('Next puzzle', 'Grille suivante')}</button>${game === 'queens' ? `<button type="button" class="btn alt" data-a="edit" aria-pressed="${editing}">${editing ? t('Done painting', 'Terminer') : t('Draw your own', 'Dessiner la vôtre')}</button>` : ''}</div>${editing ? `<div class="palette" role="group" aria-label="${t('Color to paint with', 'Couleur du pinceau')}">${[...'ABCDEFGH'].slice(0, n).map(c => `<button type="button" data-p="${c}" aria-pressed="${c === paintAs}" aria-label="${t('Color', 'Couleur')} ${c}" style="background:${COLORS[c]}"></button>`).join('')}</div>` : ''}<div class="search"></div></div></div>`;
-    if (trace) chart(); else if (window.LOOK?.preview && !editing) { trace = record(); step = 0; if (trace.length) chart(); trace = null; } // the whole search, faint, before it is played
+    const board = `<div class="board ${game}" style="--n:${n}">${given.map((v, i) => `<button type="button" data-c="${i}" class="${v !== '.' ? 'given' : ''}"></button>`).join('')}${signs()}</div>${signText()}`;
+    el.innerHTML = `<div class="qwrap"><div class="qside"><div class="tabs" role="group" aria-label="${t('Puzzle', 'Casse-tête')}">${['queens', 'tango'].map(g => `<button type="button" data-g="${g}" aria-pressed="${g === game}">${g === 'queens' ? 'Queens' : 'Tango'}</button>`).join('')}</div>
+      <p class="rules">${rules()}</p></div>${board}<div class="qside"><p id="qm"></p><div class="row"><button type="button" class="btn" data-a="solve"></button><button type="button" class="btn alt" data-a="next">${t('Next puzzle', 'Grille suivante')}</button><button type="button" class="btn alt" data-a="clear"></button></div><div class="search"></div></div></div>`;
+    if (trace) chart();
     paint();
   };
   const refocus = s => $(s, el).focus({ preventScroll: true });
-  const brush = i => { if (R[i] === paintAs) return; R[i] = paintAs; PUZZLES.queens[OWN] = [...R]; reset(); paint(); };
-  const edit = () => { // starts from the board on screen, so there is never a blank page
-    leave(); editing = !editing;
-    if (editing && at.queens !== OWN) { PUZZLES.queens[OWN] = [...R]; at.queens = OWN; delete mine[slot()]; load(); }
-    draw(); refocus('[data-a=edit]');
-  };
   el.addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return; const { a, g, c, p } = b.dataset;
+    const b = e.target.closest('button'); if (!b) return; const { a, g, c } = b.dataset;
+    if (c && trace) { leave(); spot = +c; return paint(); } // the first tap only leaves the replay
     if (a === 'solve') return solve();
-    if (a === 'edit') return edit();
-    if (p) { paintAs = p; el.querySelectorAll('[data-p]').forEach(x => x.setAttribute('aria-pressed', x.dataset.p === p)); return; }
-    if (g) { if (g !== game) { editing = false; game = g; load(); draw(); refocus(`[data-g=${g}]`); } return; }
-    if (a === 'next') { editing = false; at[game] = (at[game] + 1) % PUZZLES[game].length; load(); draw(); return refocus('[data-a=next]'); }
-    if (a === 'clear') { trace && cells.some((v, i) => v !== given[i]) ? leave() : reset(); return paint(); }
-    spot = +c; if (editing) return brush(spot);
-    if (trace) leave();
+    if (g) { if (g !== game) { game = g; load(); draw(); refocus(`[data-g=${g}]`); } return; }
+    if (a === 'next') { at[game] = (at[game] + 1) % PUZZLES[game].length; load(); draw(); return refocus('[data-a=next]'); }
+    if (a === 'clear') { // a double click counts once: the same button says "Back to my try", then "Clear", then "Undo clear"
+      if (e.detail > 1) return;
+      if (trace) leave(); else if (undoable()) { cells = mine[slot()] = wiped.was; wiped = null; }
+      else if (touched()) { const was = cells; reset(); wiped = { slot: slot(), was }; }
+      return paint();
+    }
+    spot = +c;
     if (given[c] === '.') cells[c] = game === 'queens' ? (cells[c] === 'Q' ? '.' : 'Q') : { '.': 'S', S: 'M', M: '.' }[cells[c]]; // same cycle as the app
     paint();
   });
-  let painting = false;
-  const under = e => document.elementFromPoint(e.clientX, e.clientY)?.closest('#queens .board button');
-  el.addEventListener('pointerdown', e => { const b = editing && e.target.closest('.board button'); if (b) { painting = true; b.releasePointerCapture?.(e.pointerId); brush(+b.dataset.c); } });
-  el.addEventListener('pointermove', e => { const b = painting && under(e); if (b) brush(+b.dataset.c); });
-  for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { painting = false; });
   el.addEventListener('keydown', e => { // the board is one tab stop; arrows move around it
     const c = e.target.dataset.c, d = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key]; if (c === undefined || !d) return;
     e.preventDefault(); const y = (c / n | 0) + d[0], x = c % n + d[1]; if (y < 0 || x < 0 || y >= n || x >= n) return;
@@ -175,5 +173,8 @@ DEMOS.queens = el => {
   });
   el.addEventListener('input', e => { if (e.target.id === 'qv') { speed = +e.target.value; if (playing) { stop(); play(); } }
     if (e.target.id === 'qs') { stop(); step = +e.target.value; paint(); } });
+  el.addEventListener('click', e => { // a given square never changes: say so instead of staying silent
+    if (!trace && e.target.closest('.board .given')) $('#qm', el).textContent = t('That square is given. It can’t change.', 'Cette case est donnée. Elle ne change pas.');
+  });
   load(); onLang(draw);
 };

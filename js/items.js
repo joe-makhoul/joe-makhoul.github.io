@@ -28,11 +28,6 @@
    badges  { name, when, img, link }
 
    The longer texts, the still picture and the demo of a project are in js/calm.js (COPY, PIC, START), under the same id. */
-const INTRO = {
-  en: 'I’m a third-year computer science student at EPFL.',
-  fr: 'Je suis étudiant en troisième année d’informatique à l’EPFL.',
-};
-
 const ITEMS = [
   {
     id: 'oncompanion', tray: 'projects', name: 'oncompanion', what: { en: 'Android app for cancer care in Kotlin, 2nd place in Battle of the Apps', fr: 'Appli Android de suivi du cancer en Kotlin, 2e place à la Battle of the Apps' },
@@ -88,12 +83,12 @@ const ITEMS = [
     when: { en: 'April 2025', fr: 'Avril 2025' }, tools: 'Java, JavaFX', code: 'https://github.com/joe-makhoul/LinkedInGameSolver', demo: 'queens',
   },
   {
-    id: 's4s', tray: 'experience', name: 'Students 4 Students', what: { en: 'Co-president of EPFL’s preparation week', fr: 'Coprésident de la pré-rentrée de l’EPFL' }, hint: { en: 'EPFL’s preparation week', fr: 'La pré-rentrée de l’EPFL' },
-    text: { en: ['EPFL’s preparation week. It welcomes 750 new students and prepares them for their first courses. I went from being one of them to helping run it.'], fr: ['La pré-rentrée de l’EPFL. Elle accueille 750 nouveaux·elles étudiant·e·s et les prépare à leurs premiers cours. J’étais l’un d’eux, j’aide maintenant à l’organiser.'] },
+    id: 's4s', tray: 'experience', name: 'Students 4 Students', what: { en: 'Co-president of EPFL’s preparation week', fr: 'Coprésident de la semaine de pré-rentrée de l’EPFL' }, hint: { en: 'EPFL’s preparation week', fr: 'La semaine de pré-rentrée de l’EPFL' },
+    text: { en: ['EPFL’s preparation week. It welcomes 750 new students and prepares them for their first courses. I went from being one of them to helping run it.'], fr: ['La semaine de pré-rentrée de l’EPFL. Elle accueille 750 nouveaux·elles étudiant·e·s et les prépare à leurs premiers cours. J’étais l’un d’eux, j’aide maintenant à l’organiser.'] },
     path: [
       { on: ['F25'], when: { en: 'Fall 2025', fr: 'Automne 2025' }, what: { en: 'Course designer and lecturer', fr: 'Concepteur et speaker' }, more: { en: 'I helped design the Analysis course, then taught a lecture to around 200 students.', fr: 'J’ai participé à la conception du cours d’analyse, puis enseigné devant environ 200 étudiant·e·s.' } },
       { on: ['F25', 'U26'], when: { en: '2025–2026', fr: '2025–2026' }, what: { en: 'Co-head of pedagogy', fr: 'Coresponsable de la pédagogie' }, more: { en: 'I hired and managed the coordinators of every course, and reviewed what they prepared.', fr: 'J’ai recruté et encadré l’ensemble des responsables de cours, et relu leur travail.' } },
-      { on: ['F26'], when: { en: 'Since fall 2026', fr: 'Depuis l’automne 2026' }, what: { en: 'Co-president', fr: 'Coprésident' }, more: { en: 'I co-lead a committee of 17 team leads and 6 team members, and oversee all our events.', fr: 'Je codirige un comité de 17 responsables de pôle et 6 équipier·e·s, et supervise tous nos événements.' } },
+      { on: ['F26'], when: { en: 'Since fall 2026', fr: 'Depuis l’automne 2026' }, what: { en: 'Co-president', fr: 'Coprésident' }, more: { en: 'I co-lead a committee of 23 people, including 17 team leads, and oversee all our events.', fr: 'Je codirige un comité de 23 personnes, dont 17 responsables de pôle, et supervise tous nos événements.' } },
     ],
   },
   {
